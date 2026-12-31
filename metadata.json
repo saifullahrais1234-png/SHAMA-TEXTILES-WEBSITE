@@ -1,0 +1,6 @@
+{
+  "name": "Shama Textiles – Kanpur",
+  "description": "Premium bedsheets, blankets, curtains, towels, and home furnishing showroom near Badar Ali Chowk, Becon Ganj, Kanpur, Uttar Pradesh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
