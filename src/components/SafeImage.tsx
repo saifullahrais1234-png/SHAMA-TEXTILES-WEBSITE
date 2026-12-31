@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { resolveAssetUrl } from '../utils/format.ts';
 
 interface SafeImageProps {
   src?: string | null;
@@ -16,8 +17,13 @@ export function SafeImage({
   loading = 'lazy',
 }: SafeImageProps) {
   const [failed, setFailed] = useState(false);
+  const resolved = resolveAssetUrl(src);
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+  }, [resolved]);
+
+  if (!resolved || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#F4EFE6] via-[#E9E0D2] to-[#DDD0BA] text-[#0F1E3A]/60 p-6 text-center ${className}`}
@@ -44,7 +50,7 @@ export function SafeImage({
 
   return (
     <img
-      src={src}
+      src={resolved}
       alt={alt}
       loading={loading}
       referrerPolicy="no-referrer"

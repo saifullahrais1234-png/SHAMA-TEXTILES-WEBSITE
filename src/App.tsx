@@ -9,6 +9,11 @@ import { ProductDetailPage } from './pages/ProductDetailPage.tsx';
 import { AboutPage } from './pages/AboutPage.tsx';
 import { ContactPage } from './pages/ContactPage.tsx';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.tsx';
+import {
+  FALLBACK_CATEGORIES,
+  FALLBACK_PRODUCTS,
+  FALLBACK_SETTINGS,
+} from './shared/fallbackCatalog.ts';
 import type {
   CartItem,
   CategoryItem,
@@ -18,29 +23,18 @@ import type {
 
 const CART_STORAGE_KEY = 'shama_textiles_enquiry_bag_v1';
 
-const FALLBACK_SETTINGS: SiteSettings = {
-  id: 1,
-  brandName: 'Shama Textiles',
-  tagline: 'Transform Your Home with the Beauty of Textiles.',
-  announcementText:
-    'Welcome to Shama Textiles – Your Destination for Beautiful Home Textiles.',
-  phone: '+91 99360 26786',
-  whatsappNumber: '919936026786',
-  addressLine:
-    'Sabri Market, 100/388, Near Badar Ali Chowk, Becon Ganj, Colonelganj, Kanpur, Uttar Pradesh – 208001',
-  businessHours: 'Monday – Sunday: 10:30 AM – 8:30 PM',
-  instagramUrl: '',
-  facebookUrl: '',
-  heroTitle: 'Welcome to Shama Textiles',
-  heroSubtitle:
-    'Discover Premium Bedsheets, Blankets & Home Furnishing Collections.',
-  heroImageUrl: '/src/assets/images/hero_luxury_bedroom_1798733064014.jpg',
-  bedsheetBannerUrl: '/src/assets/images/category_bedsheets_floral_1798733064086.jpg',
-  blanketBannerUrl: '/src/assets/images/category_blankets_cozy_1798733065319.jpg',
-};
+const APP_BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+
+function stripBasePath(pathname: string): string {
+  if (APP_BASE && APP_BASE !== '/' && pathname.startsWith(APP_BASE)) {
+    const rest = pathname.slice(APP_BASE.length);
+    return rest.startsWith('/') ? rest : `/${rest}`;
+  }
+  return pathname;
+}
 
 function parseRouteFromPath(pathname: string): AppRoute {
-  const clean = pathname.replace(/\/+$/, '') || '/';
+  const clean = stripBasePath(pathname).replace(/\/+$/, '') || '/';
   if (clean === '/collections') return { page: 'collections' };
   if (clean === '/bedsheets') return { page: 'bedsheets' };
   if (clean === '/blankets') return { page: 'blankets' };
@@ -54,23 +48,24 @@ function parseRouteFromPath(pathname: string): AppRoute {
 }
 
 function routeToPath(route: AppRoute): string {
+  const prefix = APP_BASE && APP_BASE !== '/' ? APP_BASE : '';
   switch (route.page) {
     case 'collections':
-      return '/collections';
+      return `${prefix}/collections`;
     case 'bedsheets':
-      return '/bedsheets';
+      return `${prefix}/bedsheets`;
     case 'blankets':
-      return '/blankets';
+      return `${prefix}/blankets`;
     case 'about':
-      return '/about';
+      return `${prefix}/about`;
     case 'contact':
-      return '/contact';
+      return `${prefix}/contact`;
     case 'admin':
-      return '/admin';
+      return `${prefix}/admin`;
     case 'product':
-      return `/product/${encodeURIComponent(route.slug)}`;
+      return `${prefix}/product/${encodeURIComponent(route.slug)}`;
     default:
-      return '/';
+      return `${prefix}/`;
   }
 }
 
@@ -79,9 +74,8 @@ export default function App() {
     parseRouteFromPath(window.location.pathname),
   );
   const [settings, setSettings] = useState<SiteSettings>(FALLBACK_SETTINGS);
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [products, setProducts] = useState<ProductItem[]>([]);
-  const [dataError, setDataError] = useState<string | null>(null);
+  const [categories, setCategories] = useState<CategoryItem[]>(FALLBACK_CATEGORIES);
+  const [products, setProducts] = useState<ProductItem[]>(FALLBACK_PRODUCTS);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartItems, setCartItems] = useState<CartItem[]>(() => {
     try {
@@ -93,30 +87,34 @@ export default function App() {
   });
 
   const loadStorefront = useCallback(async () => {
-    setDataError(null);
     try {
       const [setRes, catRes, prodRes] = await Promise.all([
         fetch('/api/settings'),
         fetch('/api/categories'),
         fetch('/api/products'),
       ]);
-      if (setRes.ok) {
+      const isJson = (res: Response) =>
+        res.ok && (res.headers.get('content-type') || '').includes('application/json');
+
+      if (isJson(setRes)) {
         const sData = await setRes.json();
         if (sData.settings) setSettings(sData.settings);
       }
-      if (catRes.ok) {
+      if (isJson(catRes)) {
         const cData = await catRes.json();
-        setCategories(cData.categories ?? []);
+        if (Array.isArray(cData.categories) && cData.categories.length > 0) {
+          setCategories(cData.categories);
+        }
       }
-      if (prodRes.ok) {
+      if (isJson(prodRes)) {
         const pData = await prodRes.json();
-        setProducts(pData.products ?? []);
-      }
-      if (!setRes.ok || !catRes.ok || !prodRes.ok) {
-        setDataError('Some live catalogue data could not be refreshed right now.');
+        if (Array.isArray(pData.products)) {
+          setProducts(pData.products);
+        }
       }
     } catch {
-      setDataError('Unable to reach the showroom catalogue server right now.');
+      // Running on static hosting (e.g. GitHub Pages) without backend API;
+      // keep pre-bundled Shama Textiles catalog active seamlessly.
     }
   }, []);
 
@@ -198,15 +196,6 @@ export default function App() {
         onNavigate={navigate}
         onOpenCart={() => setCartOpen(true)}
       />
-
-      {dataError ? (
-        <div
-          role="alert"
-          className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-xs text-amber-900"
-        >
-          {dataError}
-        </div>
-      ) : null}
 
       <div className="flex-1">
         {route.page === 'home' ? (

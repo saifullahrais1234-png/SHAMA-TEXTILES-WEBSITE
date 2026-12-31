@@ -1,3 +1,20 @@
+export function resolveAssetUrl(src?: string | null): string {
+  if (!src) return '';
+  if (
+    src.startsWith('http://') ||
+    src.startsWith('https://') ||
+    src.startsWith('data:') ||
+    src.startsWith('/api/')
+  ) {
+    return src;
+  }
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+  if (src.startsWith('/')) {
+    return `${base}${src}`;
+  }
+  return `${base}/${src}`;
+}
+
 export function formatINR(price: number | null | undefined): string | null {
   if (price === null || price === undefined || Number.isNaN(price)) return null;
   return new Intl.NumberFormat('en-IN', {
